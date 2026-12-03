@@ -250,7 +250,19 @@
   $('answer').value = state.draft;
   show();
 
-  $('answer').addEventListener('input', function () { state.draft = this.value; save(false); });
+  // SAVE FIX (Stable, 3 Dec, round 4; Ian: "put the save fix in", "try the new fix"): adding to the short memory ends when all
+  // her words are replaced or removed in one go (select all, then type, paste or delete), or the box is emptied. The short
+  // memory stays saved as it was, and what she writes next is a new memory. Fixing a typo or carrying on still adds to it.
+  function endAdding() { state.adding = ''; state.addingBase = ''; showExample(); }
+  $('answer').addEventListener('beforeinput', function (e) {
+    var v = this.value;
+    if (state.adding && v.trim() && this.selectionStart === 0 && this.selectionEnd === v.length && !/^history/.test(e.inputType || '')) endAdding();
+  });
+  $('answer').addEventListener('input', function () {
+    state.draft = this.value;
+    if (state.adding && !this.value.trim()) endAdding();
+    save(false);
+  });
 
   // Save memory always saves at once. If the memory is very short (under SHORT words; the number is the designer's guess,
   // to be tuned by watching people), the line and her words stay where they are and a note takes the Save button's place:
