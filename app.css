@@ -10,6 +10,21 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { font-size: 16px; }
+/* Scroll bars in the app's colours (Ian, 3 Dec: "make sure the scroller is in our style too"). The house bar Ian approved
+   for the story maker (12 Oct: "take the arrows out from the scroll bar and make the scroll bar a bit wider"), as the ski
+   app has it: no arrows, a round thumb on the page colour, 14 px wide, darker under the mouse. Thumb --edge (the writing
+   box's border) on --bg: 4.44 to 1 light, 5.40 to 1 dark; under the mouse --soft: 6.74 and 7.84 (WCAG 1.4.11: 3 to 1).
+   Chrome, Edge and Safari take the ::-webkit-scrollbar parts; the standard scrollbar-color goes only to browsers without
+   them (Firefox), because in Chrome and Edge it would replace these and bring the arrows back (MDN, ::-webkit-scrollbar).
+   Never thin or none (MDN, scrollbar-width). Mouse screens only: a phone or tablet keeps its own scroll bar. */
+@media (hover: hover) and (pointer: fine) {
+  ::-webkit-scrollbar { width: 14px; height: 14px; }
+  ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--edge); border: 3px solid var(--bg); border-radius: 999px; min-height: 32px; }
+  ::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { background: var(--soft); }
+  @supports not selector(::-webkit-scrollbar) { html { scrollbar-color: var(--edge) var(--bg); } }
+}
 html, body { margin: 0; background: var(--bg); color: var(--ink); }
 body { font: 400 1.25rem/1.45 var(--ui); -webkit-text-size-adjust: 100%; }
 .shell { max-width: var(--col); margin: 0 auto; padding: 1.75rem var(--g) 2.5rem; display: flex; flex-direction: column; }
