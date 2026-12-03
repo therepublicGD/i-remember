@@ -370,8 +370,8 @@
 
   function note(text) { $('keep-note').textContent = text || ''; }
   var NOT_SIGNED_IN = 'Not signed in: your memories are only kept on this device.';
-  var KEPT_HERE = 'Your memories are kept only on this phone or computer, in this browser. Save a copy now and then to keep them safe.';
-  var NOT_KEPT = 'Your memories are not being kept here. Save a copy before you close this page.';
+  var KEPT_HERE = 'Your memories are kept only on this phone or computer, in this browser. Export your book now and then to keep them safe.';
+  var NOT_KEPT = 'Your memories are not being kept here. Export your book before you close this page.';
   var NOT_SAVED = 'Not saved online yet. Your words are kept on this device.';
   // stand-in for the UX writer: shown when the saved memories take more than 10 seconds to arrive
   var NOT_REACHED = 'Your saved memories cannot be reached yet. Your words are kept on this device.';
@@ -675,6 +675,8 @@
     var el = $('prompt'), m = /^I remember\b/.exec(text);
     el.textContent = '';
     if (!m) { el.textContent = text; return; }
+    var lab = document.createElement('span'); lab.className = 'line-label'; lab.textContent = 'To help you remember:';
+    el.appendChild(lab); el.appendChild(document.createTextNode(' '));
     var k = document.createElement('span'); k.className = 'kicker'; k.textContent = m[0];
     el.appendChild(k); el.appendChild(document.createTextNode(text.slice(m[0].length)));
   }
@@ -1268,7 +1270,7 @@
   function longDate(d) { return d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear(); }
   function copyText() {
     var today = longDate(new Date()), out = [];
-    out.push('Your memories from I Remember, saved on ' + today + '. Keep this file somewhere safe. To get your memories back, open I Remember, press Open a saved copy, then choose this file.');
+    out.push('Your book from I Remember, exported on ' + today + '. Keep this file somewhere safe. To get your memories back, open I Remember, press Open saved book, then choose this file.');
     out.push('', bookTitle());
     if (state.author.trim()) out.push(state.author.trim());
     state.memories.forEach(function (m) {
@@ -1280,10 +1282,12 @@
     out.push('', '', COPY_MARK, JSON.stringify(plain(state)));
     return out.join('\r\n');
   }
-  function copyName() { return 'I Remember - my memories ' + longDate(new Date()) + '.txt'; }
+  var NOT_A_BOOK = 'That file is not an exported book. Nothing has changed. Choose the file with “exported book” in its name.';
+  var EXPORTED = 'Book exported to your downloads. To carry on later, press Open saved book. To print, use Download PDF.';
+  function copyName() { return 'I Remember - exported book ' + longDate(new Date()) + '.txt'; }
   function saidOnBottom(text) { var n = $('copy-note'); n.textContent = ''; setTimeout(function () { n.textContent = text; }, 50); }
   $('copy-btn').addEventListener('click', function () {
-    try { localDownloads.save({ filename: copyName(), data: new Blob([copyText()], { type: 'text/plain;charset=utf-8' }) }); } catch (e) {}
+    try { localDownloads.save({ filename: copyName(), data: new Blob([copyText()], { type: 'text/plain;charset=utf-8' }) }); saidOnBottom(EXPORTED); } catch (e) {}
     C.track('copy-downloaded', { memories: state.memories.length });
   });
   // reads a saved copy; returns its state, or null when the file is not one
@@ -1299,7 +1303,7 @@
   // different wording of the same memory is kept among its earlier wordings, and what she is writing now stays in the box.
   function openCopy(text) {
     var imp = readCopy(text);
-    if (!imp || !(imp.memories.length || imp.bin.length)) { saidOnBottom('That file is not a saved copy of your memories. Nothing has changed. Choose the file with I Remember in its name.'); return false; }
+    if (!imp || !(imp.memories.length || imp.bin.length)) { saidOnBottom(NOT_A_BOOK); return false; }
     // MERGE (3 Dec): the copy is joined in as another screen's copy is (TWO TABS, joinOther): every memory of both is kept,
     // what is on this screen (the box, the short memory, the line, an open edit) stays as it is, and the copy's own unsaved
     // box words or open edits go to the kept-aside panel instead of being dropped.
@@ -1327,7 +1331,7 @@
     if (!file) return;
     var r = new FileReader();
     r.onload = function () { openCopy(r.result); };
-    r.onerror = function () { saidOnBottom('That file is not a saved copy of your memories. Nothing has changed. Choose the file with I Remember in its name.'); };
+    r.onerror = function () { saidOnBottom(NOT_A_BOOK); };
     r.readAsText(file);
   });
 
