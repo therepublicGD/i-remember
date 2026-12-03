@@ -168,3 +168,17 @@ textarea:focus-visible, .field:focus-visible { outline: none; }
 .topbar .see { flex: 0 1 auto; min-width: 0; margin-left: auto; }
 .topbar .count:empty::before { content: "0 memories written"; visibility: hidden; }
 .topbar .count:empty { min-height: 0; }
+
+.kept { margin-top: 1.25rem; display: flex; flex-direction: column; gap: .75rem; padding: 1rem 1.1rem 1.1rem; background: var(--tint); border-radius: 1rem; }
+.kept[hidden] { display: none; }
+.kept:focus { outline: none; }
+.kept-head { margin: 0; font: 500 1.25rem/1.3 var(--ui); text-wrap: balance; }
+.kept-why { margin: 0; font-size: 1.25rem; }
+.kept-text { font: 400 1.5rem/1.45 var(--book); overflow-wrap: anywhere; }
+.kept-text p { margin: 0 0 .75rem; }
+.kept-text p:last-child { margin-bottom: 0; }
+.kept .btn { align-self: stretch; }
+.kept .btn.second { background: var(--surface); }
+.kept .btn.second:hover { background: var(--bg); }
+.kept-note { margin-top: 1rem; }
+.kept-note:focus { outline: none; }

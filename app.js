@@ -9,11 +9,91 @@
   var KEY = 'i-remember-itch-v1';          // ITCH: own name (every itch.io browser game shares one storage); was 'memory-writer-online-v1'. This device's copy: {uid, dirty, state}
   var all = window.PROMPTS || [];
   var $ = function (id) { return document.getElementById(id); };
+  var seen = null;   // this device's copy as this tab last read or wrote it: anything else there was written by another tab
+  var KEPT_MAX = 32000;   // characters of kept-aside words in the saved copy (the online document is limited to 256 KB)
+  var OVER = KEY + '-kept-aside';   // kept-aside words past KEPT_MAX: this device only, shown in the same panel
+  var TABS = KEY + '-tabs';   // the screens open on this device just now: {id: last time it said so}
+  // QA round 3: this screen's (tab's) id survives its own reload (sessionStorage), so an edit it left open reopens there.
+  // A new tab, or a copy of this tab while it is still open, gets an id of its own.
+  // screens never share one (a copied tab copies sessionStorage). The ids this tab held before (sessionStorage, kept
+  // through its own reload) are asked about at once on a BroadcastChannel: if no open screen answers "that is me", the
+  // id was this tab before its reload, and an edit it left open reopens here (adoptEdits). If one answers, this tab is a
+  // copy: that screen's edit stays its own, and its words are kept aside here as for any other screen.
+  var TAB = 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  var startedAt = new Date().toISOString();   // when this page opened
+  var undecided = {}, adopted = {};   // earlier ids of this tab: not yet asked about / answered by nobody (this tab's own)
+  (function () {
+    var ids = [];
+    try { ids = JSON.parse(sessionStorage.getItem(KEY + '-tab-ids') || '[]') || []; } catch (e) {}
+    ids.forEach(function (id) { if (typeof id === 'string') undecided[id] = true; });
+    try { sessionStorage.setItem(KEY + '-tab-ids', JSON.stringify(ids.concat([TAB]).slice(-10))); } catch (e) {}
+    try { var t = JSON.parse(localStorage.getItem(TABS) || '{}') || {}; t[TAB] = Date.now(); localStorage.setItem(TABS, JSON.stringify(t)); } catch (e) {}
+  })();
+  var chan = null;
+  try { chan = new BroadcastChannel(KEY + '-screens'); } catch (e) {}
+  if (chan) chan.onmessage = function (e) {
+    var d = e.data || {};
+    if (d.ask && d.ask.indexOf(TAB) >= 0) chan.postMessage({ have: TAB });   // "that is me": the asker is a copy of this tab
+    if (d.have && undecided[d.have]) delete undecided[d.have];             // that id is another open screen's
+    if (d.gone) screenClosed(d.gone);                                        // a screen closed (QA round 5)
+  };
+  // QA round 5: when another screen whose words this tab holds in mind (pending) closes, they are kept aside and saved at
+  // once, so they show in this tab's panel without waiting for her next save. Web Locks say so when the screen's lock is
+  // let go (a closed or reloaded page); otherwise the closing page's own message does (pagehide, above).
+  var watched = {};
+  function watchScreen(id) {
+    if (!LOCKS || !id || id === TAB || watched[id] || undecided[id] || adopted[id]) return;   // never this tab's own earlier ids
+    watched[id] = true;
+    try { LOCKS.request(KEY + '-screen-' + id, function () { screenClosed(id); }).catch(function () {}); } catch (e) {}
+  }
+  function screenClosed(id) {
+    if (!id || id === TAB || !document.defaultView) return;   // not from a page that is itself gone
+    try { var t = JSON.parse(localStorage.getItem(TABS) || '{}') || {}; if (t[id]) { delete t[id]; localStorage.setItem(TABS, JSON.stringify(t)); } } catch (e) {}
+    if (pending[id] && (pending[id].edits.length || pending[id].text !== state.draft)) { save(true); return; }   // save() keeps them aside
+    showKept();
+  }
+  // Each open screen holds a Web Lock named after its id for as long as it is open (the browser lets it go when the page
+  // closes or reloads, and keeps it while the page sleeps in the background). So the browser itself can say whether an
+  // earlier id of this tab is still open somewhere: held means this tab is a copy; free means it was this tab.
+  var LOCKS = (function () { try { return navigator.locks && typeof navigator.locks.request === 'function' && typeof navigator.locks.query === 'function' ? navigator.locks : null; } catch (e) { return null; } })();
+  if (LOCKS) { try { LOCKS.request(KEY + '-screen-' + TAB, function () { return new Promise(function () {}); }).catch(function () {}); } catch (e) {} }
+  function decideEarlierIds(held) {
+    Object.keys(undecided).forEach(function (id) { if (!held[id]) adopted[id] = true; });
+    var was = undecided;
+    undecided = {};
+    Object.keys(was).forEach(function (id) { if (held[id]) watchScreen(id); });   // the screen this tab is a copy of
+    claimEdits(state);   // adopts this tab's own edits, puts any other screen's in the panel
+    refreshSoon();
+  }
+  function askAboutEarlierIds() {
+    var ids = Object.keys(undecided);
+    if (!ids.length) return;
+    if (LOCKS) {
+      Promise.resolve().then(function () { return LOCKS.query(); }).then(function (q) {
+        var held = {};
+        (q.held || []).concat(q.pending || []).forEach(function (l) { var n = String(l.name || ''); if (n.indexOf(KEY + '-screen-') === 0) held[n.slice((KEY + '-screen-').length)] = true; });
+        decideEarlierIds(held);
+      }, askOnChannel);
+      return;
+    }
+    askOnChannel();
+  }
+  // no Web Locks in this browser: ask the open screens on a BroadcastChannel instead
+  function askOnChannel() {
+    var ids = Object.keys(undecided);
+    if (!chan) {   // QA round 5: no BroadcastChannel either (older browsers): ask through this device's storage instead
+      try { localStorage.setItem(KEY + '-ask', JSON.stringify({ ids: ids, by: TAB, n: Math.random() })); }
+      catch (e) { var all = {}; ids.forEach(function (id) { all[id] = true; }); decideEarlierIds(all); return; }   // cannot ask: their edits go to the panel
+    } else chan.postMessage({ ask: ids });
+    setTimeout(function () { var held = {}; ids.forEach(function (id) { if (!undecided[id]) held[id] = true; }); decideEarlierIds(held); }, 300);
+  }
+
 
   // ---------- this device's copy (localStorage may be missing or throw: every use is guarded) ----------
   function readCache() {
     var raw = null;
     try { raw = localStorage.getItem(KEY); } catch (e) { return {}; }
+    seen = raw;
     if (!raw) return {};
     try { return JSON.parse(raw) || {}; } catch (e) {
       // "never delete fully": if the saved words cannot be read, keep a copy before anything is saved over them
@@ -25,6 +105,8 @@
   var cacheUid = cache.uid || null;        // whose words this device copy holds (null: written while not signed in)
   var dirty = !!cache.dirty;               // true while this device holds changes not yet saved online
   var state = tidy(cache.state || {});
+  claimEdits(state);   // an edit left open elsewhere is not reopened here
+  askAboutEarlierIds();   // one left open by this tab before its reload is (QA round 4)
 
   function tidy(s) {
     s = (s && typeof s === 'object') ? s : {};
@@ -38,13 +120,24 @@
       current: (s.current && typeof s.current.text === 'string') ? s.current : null,
       adding: typeof s.adding === 'string' ? s.adding : '',   // OPTION 3: the time-written of the short memory she may add to ('' when none)
       addingBase: typeof s.addingBase === 'string' ? s.addingBase : '',   // FINAL: that memory's words when the note was shown ('' when none)
-      updatedAt: typeof s.updatedAt === 'string' ? s.updatedAt : ''
+      updatedAt: typeof s.updatedAt === 'string' ? s.updatedAt : '',
+      // TWO TABS (3 Dec): unsaved words from another screen (tab or device) that this screen wrote over, kept aside
+      // [{text, at, from}], at most one per screen (its newest words). Shown at the top of the writing page (kept-aside-brief.md)
+      // and never thrown away while the words are found nowhere else ("never delete fully").
+      keptDrafts: Array.isArray(s.keptDrafts) ? s.keptDrafts.filter(function (k) { return k && typeof k.text === 'string'; })
+        .map(function (k) { return { text: k.text, at: typeof k.at === 'string' ? k.at : '', from: typeof k.from === 'string' && k.from ? k.from : 'other' }; }) : [],
+      from: typeof s.from === 'string' ? s.from : ''   // the screen that last wrote this copy (its draft is that screen's box)
     };
   }
   function plain(s) { return JSON.parse(JSON.stringify(s)); }   // a clean copy for writing (no undefined, no shared objects)
 
+  // TWO TABS (the QA tester's bug, 3 Dec): with two tabs open, each used to write its whole copy over the other's, so a
+  // memory saved in one tab was lost when she typed in the other. Now another tab's copy is always joined in first.
   function writeCache() {
-    try { localStorage.setItem(KEY, JSON.stringify({ uid: cacheUid, dirty: dirty, state: state })); } catch (e) { storageTrouble(); }   // ITCH: say so on screen
+    catchUp();
+    stashOther();
+    state.from = TAB;
+    try { var text = JSON.stringify({ uid: cacheUid, dirty: dirty, state: state, online: lastOnline }); localStorage.setItem(KEY, text); seen = text; } catch (e) { storageTrouble(); }   // ITCH: say so on screen
   }
   // ITCH: whether this browser keeps what the page stores (blocked in some browsers' itch.io frames, or full). When it
   // does not, the line at the bottom says so and asks her to save a copy; the words stay on screen meanwhile.
@@ -52,9 +145,217 @@
     try { localStorage.setItem(KEY + '-check', '1'); var ok = localStorage.getItem(KEY + '-check') === '1'; localStorage.removeItem(KEY + '-check'); return ok; } catch (e) { return false; }
   })();
   function storageTrouble() { storageOk = false; var k = document.getElementById('keep-note'); if (k) k.textContent = NOT_KEPT; }
+  // If another tab has written this device's copy since this tab last looked, join its copy into this tab's (nothing of
+  // either is lost). Returns true when this tab's copy changed.
+  function catchUp() {
+    var raw = null;
+    try { raw = localStorage.getItem(KEY); } catch (e) { return false; }
+    if (!raw || raw === seen) return false;
+    seen = raw;
+    var c = null;
+    try { c = JSON.parse(raw); } catch (e) {}
+    if (!c || typeof c !== 'object') { try { localStorage.setItem(KEY + '-unreadable-' + Date.now(), raw); } catch (e) {} return false; }
+    // someone else's words (another person signed in): kept under their own name, never joined or written over
+    if (c.uid && cacheUid && c.uid !== cacheUid) { try { localStorage.setItem(KEY + '-other-' + Date.now(), raw); } catch (e) {} return false; }
+    return joinOther(tidy(c.state), !!c.dirty);
+  }
+  // the other tab saved: this tab's screen learns of it at once (what she is typing here is left alone)
+  window.addEventListener('storage', function (e) { if (e.key === KEY || e.key === null) { catchUp(); putBackMissing(); } });
+  // OLD TAB (3 Dec): a tab still running the page from before the two-tabs fix writes its whole copy over this device's,
+  // without joining. If the copy now stored lacks a memory this tab holds (book or bin), this tab writes the joined copy
+  // back at once, so that memory is stored again even if this tab is closed next. Two tabs with the fix never need it
+  // (each joins before it writes), so they do not answer each other in a loop. Nothing is written when the stored copy
+  // is gone or unreadable (a browser cleared on purpose is not filled again by this).
+  function putBackMissing() {
+    var c = null;
+    try { c = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return; }
+    if (!c || typeof c !== 'object' || (c.uid && cacheUid && c.uid !== cacheUid)) return;
+    var s = tidy(c.state), there = {};
+    s.memories.concat(s.bin).forEach(function (m) { there[keyOf(m)] = true; });
+    if (state.memories.concat(state.bin).some(function (m) { return !there[keyOf(m)]; })) writeCache();
+  }
+
+  // Join another tab's (or device's) copy into this tab's with merge(), as on load. What is on this tab's screen stays
+  // this tab's own: the words in the box, the short memory being added to, the line, and an edit that is open here.
+  // The other screen's box words are noted (pending) and kept aside only when this tab writes over them (stashOther).
+  var pending = {};   // from -> {text, at, edits: [{key, text}]}: the newest box words and open edits of each other screen
+  // QA round 4: the copy this tab opened with was written by another screen (perhaps still open, as when a tab is copied):
+  // the words in its box are that screen's too, so if this tab writes other words over them they are kept aside
+  if (state.from && state.from !== TAB) pending[state.from] = { text: state.draft, at: state.updatedAt, edits: [] };
+  if (state.from && !undecided[state.from]) watchScreen(state.from);   // not an earlier id of this tab: asked about below
+  function joinOther(other, otherDirty) {
+    var mine = state, before = JSON.stringify(mine);
+    var from = other.from || 'other';
+    // an id taken for this tab's own earlier one that writes now is another open screen after all (its answer came late)
+    if (adopted[from] && String(other.updatedAt) > startedAt) delete adopted[from];
+    watchScreen(from);
+    if (from !== TAB) {
+      state.keptDrafts = state.keptDrafts.filter(function (k) {
+        var src = k.from.split('#')[0];
+        return src !== from || String(k.at) >= String(other.updatedAt);
+      });
+      pending[from] = { text: other.draft, at: other.updatedAt, edits: [] };
+      other.memories.concat(other.bin).forEach(function (m) { if (typeof m.editDraft === 'string') pending[from].edits.push({ key: keyOf(m), text: m.editDraft }); });
+    }
+    var next = merge(other, mine, true);
+    next.draft = mine.draft; next.adding = mine.adding; next.addingBase = mine.addingBase;
+    if (mine.current) next.current = mine.current;
+    if (mine.updatedAt > next.updatedAt) next.updatedAt = mine.updatedAt;
+    next.from = TAB;
+    // words this tab's own box once had, kept aside by another tab: this box (or its own later write) now has them
+    next.keptDrafts = next.keptDrafts.filter(function (k) { return k.from !== TAB && k.from.indexOf(TAB + '#') !== 0; });
+    keepObjects(next, mine);
+    // QA round 2 (3 Dec): a memory another screen moved to the bin while an edit of it was open here: the delete stands
+    // (Undo there still works). The edit here closes; words typed in it that differ from the memory go to the kept-aside panel.
+    var closed = false;
+    next.bin.forEach(function (m) {
+      if (typeof m.editDraft !== 'string' || mine.memories.indexOf(m) < 0) return;
+      if (m.editDraft.trim() && m.editDraft !== m.text) keepAside(next, m.editDraft, new Date().toISOString(), 'closed-' + TAB + '#' + keyOf(m));
+      delete m.editDraft; delete m.editBy; closed = true;
+    });
+    pruneKept(next);
+    state = next;
+    if (otherDirty) dirty = true;
+    var changed = JSON.stringify(state) !== before;
+    if (changed) refreshSoon();
+    if (closed) setTimeout(function () { save(true); }, 0);
+    return changed;
+  }
+  // Before this tab writes: another screen's box words (and open edits) that this write would put out of reach are kept
+  // aside, one entry per screen, its newest words replacing its older ones
+  function stashOther() {
+    Object.keys(pending).forEach(function (from) {
+      var p = pending[from];
+      if (adopted[from]) { delete pending[from]; return; }   // this tab itself before its reload: words it rubbed out are not kept
+      p.edits.forEach(function (e) {
+        var m = state.memories.concat(state.bin).filter(function (x) { return keyOf(x) === e.key; })[0];
+        if (!m || (e.text !== m.text && e.text !== m.editDraft)) keepAside(state, e.text, p.at, from + '#' + e.key);
+      });
+      p.edits = [];
+      if (p.text === state.draft) return;   // still the same words in this box: kept in mind until they are written over
+      keepAside(state, p.text, p.at, from);
+      delete pending[from];
+    });
+    pruneKept(state);
+  }
+  // merge() works on copies; this puts the joined words back into this tab's own memory objects, so the buttons on screen
+  // (Edit, Delete, Undo, Put back) still reach the memory they were made for
+  function keepObjects(next, mine) {
+    var old = {};
+    mine.memories.concat(mine.bin).forEach(function (m) { old[keyOf(m)] = m; });
+    function same(n) {
+      var o = old[keyOf(n)];
+      if (!o) { delete n.editDraft; delete n.editBy; return n; }   // new from the other tab: an edit open there is not opened here (kept aside)
+      var ed = o.editDraft, eb = o.editBy;
+      Object.keys(o).forEach(function (k) { delete o[k]; });
+      Object.keys(n).forEach(function (k) { o[k] = n[k]; });
+      if (typeof ed === 'string') { o.editDraft = ed; o.editBy = eb; } else { delete o.editDraft; delete o.editBy; }
+      return o;
+    }
+    next.memories = next.memories.map(same);
+    next.bin = next.bin.map(same);
+  }
+  // one entry per screen: its newest words replace its older ones (QA, 3 Dec: a copy per typo fix grew without limit)
+  function keepAside(s, text, at, from) {
+    text = String(text || ''); at = at || new Date().toISOString(); from = from || 'other';
+    if (!text.trim()) return;
+    for (var i = 0; i < s.keptDrafts.length; i++) {
+      if (s.keptDrafts[i].from !== from) continue;
+      if (String(s.keptDrafts[i].at) > String(at)) return;   // already holds newer words from that screen
+      s.keptDrafts.splice(i, 1);
+      break;
+    }
+    s.keptDrafts.push({ text: text, at: at, from: from });
+  }
+  // words kept aside are only let go when the same words are still in the book, the bin, an earlier wording, the box,
+  // an open edit, or another kept-aside piece (the newer, or longer, one stays)
+  // Words kept aside past KEPT_MAX characters live in this device's own store (OVER) and show in the same panel; when room
+  // frees up in the saved copy they move back into it (QA round 2: no set may ever be out of reach).
+  function readOver() {
+    try {
+      var a = JSON.parse(localStorage.getItem(OVER) || '[]');
+      return (Array.isArray(a) ? a : []).filter(function (k) { return k && typeof k.text === 'string'; })
+        .map(function (k) { return { text: k.text, at: typeof k.at === 'string' ? k.at : '', from: typeof k.from === 'string' && k.from ? k.from : 'other' }; });
+    } catch (e) { return []; }
+  }
+  function writeOver(list) {
+    try { if (list.length) localStorage.setItem(OVER, JSON.stringify(list)); else localStorage.removeItem(OVER); return true; } catch (e) { return false; }
+  }
+  function sameKept(a, b) { return a.from === b.from && a.text === b.text; }
+  function pruneKept(s) {
+    var here = [s.draft];
+    s.memories.concat(s.bin).forEach(function (m) {
+      here.push(m.text);
+      (m.versions || []).forEach(function (v) { here.push(v.text); });
+      if (typeof m.editDraft === 'string') here.push(m.editDraft);
+    });
+    here = here.join('\u0000');
+    var over = readOver();
+    var kept = s.keptDrafts.concat(over.filter(function (o) { return !s.keptDrafts.some(function (k) { return sameKept(k, o); }); }));
+    kept = kept.filter(function (k, i) {
+      var t = k.text.trim();
+      if (!t || here.indexOf(t) >= 0) return false;
+      return !kept.some(function (o, j) {
+        if (j === i) return false;
+        if (o.from === k.from && (String(o.at) > String(k.at) || (o.at === k.at && j < i))) return true;   // newer words from that screen
+        if (o.text.indexOf(t) < 0) return false;
+        var ot = o.text.trim();
+        return ot.length > t.length || (ot === t && (String(o.at) > String(k.at) || (o.at === k.at && j < i)));
+      });
+    });
+    // the newest pieces go in the saved copy while there is room; the rest stay on this device, never thrown away
+    var size = 0, keep = [], spill = [];
+    kept.slice().sort(function (a, b) { return String(a.at) < String(b.at) ? 1 : -1; }).forEach(function (k) {
+      size += k.text.length;
+      (size > KEPT_MAX ? spill : keep).push(k);
+    });
+    if (!spill.length && !over.length) { s.keptDrafts = kept; return; }
+    if (!writeOver(spill)) { s.keptDrafts = kept; return; }   // cannot keep them on the device: all stay in the saved copy
+    s.keptDrafts = kept.filter(function (k) { return keep.indexOf(k) >= 0; });
+  }
+  // a piece taken out of the panel (put in the box or the bin), wherever it was kept
+  function removeKept(k) {
+    var i = state.keptDrafts.indexOf(k);
+    if (i >= 0) { state.keptDrafts.splice(i, 1); return; }
+    writeOver(readOver().filter(function (o) { return !sameKept(o, k); }));
+  }
+  // an edit left open by another screen (or by this one before a reload) is not opened here (QA round 2): words typed in
+  // it that differ from the memory go to the kept-aside panel
+  function claimEdits(s) {
+    s.memories.concat(s.bin).forEach(function (m) {
+      if (typeof m.editDraft !== 'string' || m.editBy === TAB) return;
+      if (undecided[m.editBy]) return;   // not yet known whether that was this tab before a reload
+      if (adopted[m.editBy]) { m.editBy = TAB; return; }   // this tab's own edit, from before its reload: it reopens
+      if (m.editDraft.trim() && m.editDraft !== m.text) keepAside(s, m.editDraft, s.updatedAt, (m.editBy || 'other') + '#' + keyOf(m));
+      delete m.editDraft; delete m.editBy;
+    });
+    pruneKept(s);
+  }
+  // after a join, show the joined copy on whichever screen is open, keeping the cursor where it was
+  var refreshTimer = null;
+  var lastFocus = null;   // what she was last in on this page (it may have lost focus to another window meanwhile)
+  document.addEventListener('focusin', function (e) { lastFocus = e.target; });
+  function refreshSoon() {
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(function () {
+      if (lastDeleted && state.bin.indexOf(lastDeleted.memory) < 0) lastDeleted = null;   // put back in the other tab
+      var a = document.activeElement, away = false;
+      if ((!a || a === document.body) && lastFocus && document.body.contains(lastFocus)) { a = lastFocus; away = true; }   // focus is in another window
+      var id = a && a.id, s0 = a && a.selectionStart, s1 = a && a.selectionEnd;
+      refresh();
+      var b = id && $(id);
+      if (b && !away && document.activeElement !== b) { b.focus(); try { if (typeof s0 === 'number') b.setSelectionRange(s0, s1); } catch (e) {} }
+      else if (!b && a && a !== document.body && !document.body.contains(a)) {
+        // what she was in has gone (QA round 3: an edit closed by a delete on another screen): the screen's first button
+        var f = !$('preview-screen').hidden ? $('back-btn') : !$('bin-screen').hidden ? $('bin-back-btn') : $('answer');
+        if (f) f.focus();
+      }
+    }, 0);
+  }
 
   // Every change goes through save(): the device copy at once, the database after a pause (typing) or at once (buttons).
   function save(now) {
+    if (!document.defaultView) return;   // a page already closed (its last callbacks may still run) writes nothing
     state.updatedAt = new Date().toISOString();
     dirty = true;
     writeCache();
@@ -81,12 +382,22 @@
     timer = setTimeout(function () { if (loaded) writeRemote(); else loadRemote(); }, ms);
   }
 
+  var lastOnline = cache.online || null;   // the online copy's updatedAt as this tab (or this device) last read or wrote it
+  var cacheOnline = lastOnline;   // the same, as this device's copy recorded it when this tab opened
   function writeRemote() {
     if (!ref || !loaded) return;
     if (writing) { again = true; return; }        // one write at a time per document
     writing = true;
-    var sent = plain(state);
-    ref.set(sent).then(function () {
+    var sent = null;
+    // TWO TABS / TWO DEVICES (3 Dec): read the online copy first; if another tab or device has saved since, join its copy
+    // in (as on load) so its memories, deletions and edits are not written over
+    Promise.resolve().then(function () { return ref.get(); }).then(function (snap) {
+      var remote = (snap && snap.exists) ? tidy(snap.data()) : null;
+      if (remote && remote.updatedAt !== lastOnline) { joinOther(remote, false); writeCache(); }
+      sent = plain(state);
+      return ref.set(sent);
+    }).then(function () {
+      lastOnline = sent.updatedAt;
       if (state.updatedAt === sent.updatedAt) { dirty = false; writeCache(); }
       note('');
     }, function (err) {
@@ -107,7 +418,7 @@
   }
   // Join the online copy and this device's copy without losing any words. The newer copy decides the order and the bin;
   // a memory only the other copy has is added; a different wording of the same memory is kept in its earlier wordings.
-  function merge(remote, local, localDirty) {
+  function merge(remote, local, localDirty, keepLoser) {
     if (!remote) return local;
     if (!localDirty) return remote;
     var win = (local.updatedAt > remote.updatedAt) ? local : remote;
@@ -118,6 +429,21 @@
     function take(m, toBin) {
       var k = keyOf(m), w = have[k];
       if (!w) { insertInOrder(toBin ? win.bin : win.memories, m); have[k] = m; return; }
+      // TWO TABS (3 Dec): a memory moved to the bin, or put back, in one copy: the later move stands, whichever copy is newer
+      var wInBin = win.bin.indexOf(w) >= 0;
+      if (wInBin !== toBin && String((toBin ? m.deletedAt : m.restoredAt) || '') > String((wInBin ? w.deletedAt : w.restoredAt) || '')) {
+        var from = wInBin ? win.bin : win.memories;
+        from.splice(from.indexOf(w), 1);
+        if (toBin) { w.deletedAt = m.deletedAt; win.bin.push(w); }
+        else { delete w.deletedAt; w.restoredAt = m.restoredAt; insertInOrder(win.memories, w); }
+      }
+      // TWO TABS (3 Dec): the copy edited last gives the memory's words; the other wording is kept as an earlier one
+      if (m.text !== w.text && String(m.editedAt || '') > String(w.editedAt || '')) {
+        var was = w.text;
+        w.text = m.text; w.editedAt = m.editedAt;
+        w.versions = w.versions || [];
+        if (!w.versions.some(function (v) { return v.text === was; })) w.versions.push({ text: was, until: m.editedAt });
+      }
       var known = [w.text].concat((w.versions || []).map(function (v) { return v.text; }));
       [m.text].concat((m.versions || []).map(function (v) { return v.text; })).forEach(function (t) {
         if (known.indexOf(t) < 0) { w.versions = w.versions || []; w.versions.push({ text: t, until: new Date().toISOString() }); known.push(t); }
@@ -129,7 +455,9 @@
       win.draft = lose.draft;
       // OPTION 3: words she was adding to a short memory come with the memory they belong to, so Save still changes that memory
       if (!win.adding && lose.adding && win.memories.some(function (m) { return m.at === lose.adding; })) { win.adding = lose.adding; win.addingBase = lose.addingBase; }
-    }
+    } else if (keepLoser && lose.draft !== win.draft) keepAside(win, lose.draft, lose.updatedAt, lose.from && lose.from !== TAB ? lose.from : 'before-' + (lose.updatedAt || 'load'));   // TWO DEVICES (3 Dec): on load, the older box's words are kept aside, not dropped
+    lose.keptDrafts.forEach(function (k) { keepAside(win, k.text, k.at, k.from); });
+    pruneKept(win);
     if (!win.current) win.current = lose.current;
     if (!win.author.trim() && lose.author.trim()) win.author = lose.author;
     if (!win.title.trim() && lose.title.trim()) win.title = lose.title;
@@ -144,8 +472,16 @@
       clearTimeout(slow);
       loading = false;
       var remote = (snap && snap.exists) ? tidy(snap.data()) : null;
+      lastOnline = remote ? remote.updatedAt : null;
       var had = JSON.stringify(remote);
-      var next = merge(remote, state, dirty);
+      // QA round 4: when this device's copy is the newer one, the online copy's words in the box are kept aside only if
+      // another device saved them since this device last saw the online copy; words she rubbed out here are not "kept safe"
+      // QA round 5: with no record of the online copy this device last saw (a copy saved before that record existed), the
+      // online words are kept aside, never treated as rubbed out
+      var keepOld = !(remote && dirty && state.updatedAt > remote.updatedAt) || !cacheOnline || remote.updatedAt !== cacheOnline;
+      if (remote && keepOld && remote.from && remote.from !== TAB && !pending[remote.from]) pending[remote.from] = { text: remote.draft, at: remote.updatedAt, edits: [] };
+      var next = merge(remote, state, dirty, keepOld);
+      claimEdits(next);
       if (!next.current) next.current = pickPrompt(null, next);
       var changed = JSON.stringify(next) !== had;
       state = next;
@@ -216,7 +552,124 @@
     showLine(p ? p.text : 'Something went wrong. Reload the page to get a line.');
     var n = state.memories.length;
     $('count').textContent = n === 0 ? '' : (n === 1 ? '1 memory written' : n + ' memories written');
+    showKept();
   }
+
+  // Words kept aside from another screen show at the top of the writing page, oldest first, one set at a time, until she
+  // puts them in the box or the bin. Words kept aside from a screen still open on this device are not shown: they are
+  // still in that screen's own box (each open screen notes itself in TABS every 10 seconds; 30 seconds silent = closed).
+  function beat(gone) {
+    try {
+      var t = JSON.parse(localStorage.getItem(TABS) || '{}') || {}, now = Date.now();
+      Object.keys(t).forEach(function (k) { if (now - t[k] > 600000) delete t[k]; });
+      if (gone) delete t[TAB]; else t[TAB] = now;
+      localStorage.setItem(TABS, JSON.stringify(t));
+    } catch (e) {}
+  }
+  function openScreens() {
+    var t = {}, live = {}, now = Date.now();
+    try { t = JSON.parse(localStorage.getItem(TABS) || '{}') || {}; } catch (e) {}
+    Object.keys(t).forEach(function (k) { if (now - t[k] < 30000) live[k] = true; });
+    return live;
+  }
+  beat();
+  setInterval(function () { beat(); showKept(); }, 10000);
+  window.addEventListener('pagehide', function () {
+    beat(true);
+    if (chan) { try { chan.postMessage({ gone: TAB }); } catch (e) {} }
+    else { try { localStorage.setItem(KEY + '-gone', JSON.stringify({ gone: TAB, n: Math.random() })); } catch (e) {} }
+  });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { beat(); showKept(); } });
+  window.addEventListener('storage', function (e) {
+    if (e.key === TABS) showKept();   // a screen opened or closed
+    var d = null;
+    try { d = e.newValue ? JSON.parse(e.newValue) : null; } catch (x) {}
+    if (!d) return;
+    // the same questions and answers as on the BroadcastChannel, for browsers without one
+    if (e.key === KEY + '-ask' && d.ids && d.ids.indexOf(TAB) >= 0) { try { localStorage.setItem(KEY + '-have', JSON.stringify({ have: TAB, to: d.by, n: Math.random() })); } catch (x) {} }
+    if (e.key === KEY + '-have' && d.to === TAB && undecided[d.have]) delete undecided[d.have];
+    if (e.key === KEY + '-gone' && d.gone) screenClosed(d.gone);
+  });
+  function shownKept() {
+    var live = openScreens();
+    // the saved copy's pieces and this device's own (past the limit), each once
+    var all = state.keptDrafts.concat(readOver().filter(function (o) { return !state.keptDrafts.some(function (k) { return sameKept(k, o); }); }));
+    return all.filter(function (k) { var src = k.from.split('#')[0]; return src !== TAB && !live[src]; });
+  }
+  function oldestKept() { return shownKept().sort(function (a, b) { return String(a.at) < String(b.at) ? -1 : 1; })[0] || null; }
+  var keptShown = -1;   // how many sets were showing last time (-1: not drawn yet)
+  function showKept() {
+    var k = oldestKept(), n = shownKept().length;
+    $('kept').hidden = !k;
+    if (k) {
+      $('kept-head').textContent = n > 1 ? 'Words kept safe for you (1 of ' + n + ')' : 'Words kept safe for you';
+      var box = $('kept-text'); box.textContent = '';
+      k.text.split(/\n\s*\n/).map(function (p) { return p.trim(); }).filter(Boolean)
+        .forEach(function (t) { var p = document.createElement('p'); p.textContent = t; box.appendChild(p); });
+    }
+    if (keptShown >= 0 && n > keptShown && !$('write-screen').hidden) say('Some words from another screen were kept safe for you. They are at the top of the page.');
+    keptShown = n;
+  }
+  function say(t) { $('sr-note').textContent = ''; setTimeout(function () { $('sr-note').textContent = t; }, 50); }
+  // QA round 3: words kept from an edit of a memory (from "<screen>#<memory>") belong to that memory
+  function editTarget(k) {
+    var at = k.from.indexOf('#'); if (at < 0) return null;
+    var key = k.from.slice(at + 1);
+    return state.memories.concat(state.bin).filter(function (m) { return keyOf(m) === key; })[0] || null;
+  }
+  function inBinNote() {
+    $('kept-note').textContent = 'In the bin. To get them back, tap View memories, then Bin.';
+    showKept();
+    if (shownKept().length) { $('kept').focus(); say('In the bin. There are more words kept safe at the top of the page.'); }
+    else $('kept-note').focus();   // read aloud because it has focus
+  }
+  $('kept-box-btn').addEventListener('click', function () {
+    var k = oldestKept(); if (!k) return;
+    var target = editTarget(k), words = k.text.trim();
+    if (target && state.memories.indexOf(target) >= 0) {
+      // back into the edit box of that memory, on the PDF screen; Save there keeps the earlier wording, as Edit does
+      var open = typeof target.editDraft === 'string' && target.editDraft.trim() && target.editDraft !== target.text;
+      target.editDraft = open ? target.editDraft.replace(/\s+$/, '') + '\n\n' + words : words;
+      target.editBy = TAB;
+      removeKept(k);   // same tick as the edit: one save holds both
+      save(true);
+      $('kept-note').textContent = '';
+      var i = state.memories.indexOf(target);
+      go('preview', 'back-btn');
+      var e = $('edit-' + i); if (e) { e.focus(); e.setSelectionRange(e.value.length, e.value.length); }
+      return;
+    }
+    if (target) {   // that memory is in the bin: the words become its newest wording there (Put back brings both)
+      addTo(target, words);
+      removeKept(k);
+      save(true);
+      updateBinButton();
+      inBinNote();
+      return;
+    }
+    var ta = $('answer'), v = ta.value.replace(/\s+$/, '');
+    ta.value = v + (v ? '\n\n' : '') + k.text.trim();
+    state.draft = ta.value;
+    removeKept(k);   // same tick as the draft: one save holds both
+    save(true);
+    grow(ta);
+    if (!$('nudge').hidden) setNudge(false);   // the same as typing on after a short save (Save memory returns)
+    $('kept-note').textContent = '';
+    showKept();
+    ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+    say('The words are in the box.' + (shownKept().length ? ' There are more words kept safe at the top of the page.' : ''));
+  });
+  $('kept-bin-btn').addEventListener('click', function () {
+    var k = oldestKept(); if (!k) return;
+    var now = new Date().toISOString(), target = editTarget(k);
+    var entry = { age: target ? target.age : '', prompt: target ? target.prompt : '', text: k.text.trim(), at: now, deletedAt: now };
+    if (target) entry.editOf = keyOf(target);   // Put back makes these words that memory's newest wording, not a second memory
+    state.bin.push(entry);
+    removeKept(k);   // same tick as the bin entry: one save holds both
+    save(true);
+    updateBinButton();
+    inBinNote();
+  });
   // the line, with its opening words "I remember" in italic (direction A); the words themselves are not changed
   function showLine(text) {
     var el = $('prompt'), m = /^I remember\b/.exec(text);
@@ -309,6 +762,7 @@
     $('prompt').scrollIntoView({ block: 'center' });
   }
   $('save-btn').addEventListener('click', function () {
+    $('kept-note').textContent = '';   // KEPT ASIDE: the quiet line goes on Save memory
     var text = $('answer').value.trim();
     if (!text) { $('status').textContent = 'Write your memory in the box first.'; $('answer').focus(); return; }
     var m = addingTo();
@@ -407,6 +861,7 @@
   $('other-btn').addEventListener('click', function () {
     C.track('other-line', { during_note: !$('nudge').hidden });   // ITCH
     if (!$('nudge').hidden) C.track('short-note-choice', { choice: 'other-line' });   // ITCH
+    $('kept-note').textContent = '';   // KEPT ASIDE: the quiet line goes on Choose another line
     if (state.adding) {   // OPTION 3: the short memory is saved already; words she had added to it go into it first (never lose words)
       var am = addingTo();
       if (am) { trackGrown(am.text, state.draft.trim()); addTo(am, state.draft.trim()); state.draft = ''; $('answer').value = ''; grow($('answer')); }
@@ -444,11 +899,21 @@
   function putBack(m) {
     var b = state.bin.indexOf(m);
     if (b < 0) return -1;
+    var target = m.editOf ? state.memories.concat(state.bin).filter(function (x) { return x !== m && keyOf(x) === m.editOf; })[0] : null;
+    if (target) {   // words kept from an edit of a memory: they become its newest wording, its earlier wording kept
+      state.bin.splice(b, 1);
+      addTo(target, m.text);
+      if (state.bin.indexOf(target) >= 0) return putBack(target);
+      save(true);
+      show();
+      return state.memories.indexOf(target);
+    }
     var i = 0;
     while (i < state.memories.length && !(String(state.memories[i].at) > String(m.at))) i++;
     state.memories.splice(i, 0, m);
     state.bin.splice(b, 1);
     delete m.deletedAt;   // back in the book, so no longer deleted (its words and every other field are untouched)
+    m.restoredAt = new Date().toISOString();   // TWO TABS (3 Dec): so a tab that still has it in the bin learns it was put back
     if (lastDeleted && lastDeleted.memory === m) lastDeleted = null;
     save(true);
     show();
@@ -476,6 +941,7 @@
   }
   function startEdit(m, i) {
     m.editDraft = m.text;
+    m.editBy = TAB;   // the open edit belongs to this tab only (QA round 2)
     save(true);
     buildBook();
     var t = $('edit-' + i); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
@@ -489,13 +955,13 @@
       m.text = text;
       m.editedAt = new Date().toISOString();
     }
-    delete m.editDraft;
+    delete m.editDraft; delete m.editBy;
     save(true);
     buildBook();
     var b = $('editbtn-' + i); if (b) b.focus();
   }
   function cancelEdit(m, i) {
-    delete m.editDraft;   // the saved words were never changed
+    delete m.editDraft; delete m.editBy;   // the saved words were never changed
     save(true);
     buildBook();
     var b = $('editbtn-' + i); if (b) b.focus();
@@ -654,7 +1120,7 @@
         book.appendChild(row);
         return;
       }
-      var m = it.m, editing = typeof m.editDraft === 'string';
+      var m = it.m, editing = typeof m.editDraft === 'string' && m.editBy === TAB;   // only an edit opened in this tab
       var div = document.createElement('div');
       div.className = 'memory';
       m.text.split(/\n\s*\n/).forEach(function (para) {
@@ -671,7 +1137,7 @@
         ta.id = 'edit-' + it.i;
         ta.setAttribute('aria-label', 'Edit memory ' + (it.i + 1));
         ta.value = m.editDraft;
-        ta.addEventListener('input', function () { m.editDraft = ta.value; save(false); });   // the edit is saved as it is typed
+        ta.addEventListener('input', function () { m.editDraft = ta.value; m.editBy = TAB; save(false); });   // the edit is saved as it is typed
         div.appendChild(ta);
         tools.appendChild(makeButton('Save', ICON_TICK, 'Save memory ' + (it.i + 1), function () { saveEdit(m, it.i); }, 'save-' + it.i));
         tools.appendChild(makeButton('Cancel', ICON_CROSS, 'Cancel editing memory ' + (it.i + 1), function () { cancelEdit(m, it.i); }));
@@ -834,18 +1300,18 @@
   function openCopy(text) {
     var imp = readCopy(text);
     if (!imp || !(imp.memories.length || imp.bin.length)) { saidOnBottom('That file is not a saved copy of your memories. Nothing has changed. Choose the file with I Remember in its name.'); return false; }
-    imp.memories.concat(imp.bin).forEach(function (m) { delete m.editDraft; });   // an edit left open in the file is not brought back
-    var local = state, next = merge(imp, tidy(plain(local)), true);
-    // an edit she has open here (unsaved words on the PDF screen) stays open, whichever copy the join kept
-    var open = {}; local.memories.forEach(function (m) { if (typeof m.editDraft === 'string') open[keyOf(m)] = m.editDraft; });
-    next.memories.forEach(function (m) { delete m.editDraft; if (open.hasOwnProperty(keyOf(m))) m.editDraft = open[keyOf(m)]; });
-    if (local.draft.trim()) { next.draft = local.draft; next.adding = local.adding; next.addingBase = local.addingBase; }
-    else {
-      next.adding = ''; next.addingBase = '';
-      if (next.memories.some(function (m) { return m.text === next.draft.trim(); })) next.draft = '';
+    // MERGE (3 Dec): the copy is joined in as another screen's copy is (TWO TABS, joinOther): every memory of both is kept,
+    // what is on this screen (the box, the short memory, the line, an open edit) stays as it is, and the copy's own unsaved
+    // box words or open edits go to the kept-aside panel instead of being dropped.
+    imp.from = 'copy' + Date.now().toString(36);
+    var copyDraft = imp.draft;
+    joinOther(imp, true);
+    // an empty box here takes the copy's half-written words, as before the two-tabs fix (unless they are a memory already);
+    // they are then this box's own words, so they are not also kept aside when she types on
+    if (!state.draft.trim() && copyDraft.trim()) {
+      if (!state.memories.concat(state.bin).some(function (m) { return m.text === copyDraft.trim(); })) { state.draft = copyDraft; state.adding = ''; state.addingBase = ''; }
+      delete pending[imp.from];
     }
-    next.current = local.current || next.current;
-    state = next;
     lastDeleted = null;
     save(true);
     refresh();
@@ -885,6 +1351,7 @@
     $('privacy-screen').hidden = name !== 'privacy';   // ITCH
     $('intro-screen').hidden = name !== 'intro';       // INTRO
     if (name === 'privacy') showCounting();            // ITCH
+    $('kept-note').textContent = '';   // KEPT ASIDE: the quiet line goes on leaving the writing screen
     $('write-screen').hidden = name !== 'write';
     $('preview-screen').hidden = name !== 'preview';
     $('bin-screen').hidden = name !== 'bin';
@@ -905,7 +1372,7 @@
   // Shown first while nothing is saved, the bin is empty, the box is empty and no kept-aside words wait, so the first save
   // ends it with no "seen" flag and a half-written first memory is never hidden behind it. "How it works" brings it back;
   // its one button then reads "Back to writing" and returns to the writing screen exactly as it was. Nothing here saves.
-  function showIntroFirst() { return !state.memories.length && !state.bin.length && !String(state.draft || '').trim() && !(state.keptDrafts || []).length; }
+  function showIntroFirst() { return !state.memories.length && !state.bin.length && !String(state.draft || '').trim() && !(state.keptDrafts || []).length && !readOver().length; }   // MERGE: kept-aside words past the limit count too
   var introFromWriting = false;
   function setIntroButton(back) {
     introFromWriting = back;

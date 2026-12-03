@@ -54,6 +54,14 @@
     <p class="count" id="count" aria-live="polite"></p>
     <button type="button" class="btn second see" id="see-btn"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg><span>View memories</span></button>
   </div>
+  <section class="kept" id="kept" aria-labelledby="kept-head" tabindex="-1" hidden>
+    <p class="kept-head" id="kept-head"></p>
+    <p class="kept-why">You were writing these on another screen at the same time. They were kept here so nothing is lost.</p>
+    <div class="kept-text" id="kept-text"></div>
+    <button type="button" class="btn second" id="kept-box-btn"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg><span>Put them in the box</span></button>
+    <button type="button" class="btn second" id="kept-bin-btn"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></svg><span>Put them in the bin</span></button>
+  </section>
+  <p class="status kept-note" id="kept-note" tabindex="-1"></p>
 
   <section class="line" aria-labelledby="prompt">
     <p class="age" id="age"></p>
