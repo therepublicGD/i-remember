@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>I Remember</title>
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main class="shell screen-intro" id="intro-screen" hidden>
+  <h1 class="intro-title" id="intro-title" tabindex="-1">I Remember</h1>
+  <p class="intro-lead">Write down your memories, one at a time, and make a little book of them.</p>
+
+  <h2 class="intro-head">How it works</h2>
+  <ol class="steps">
+    <li>You read one line that begins &ldquo;I remember&rdquo;. It is an example of a memory, not one of yours.</li>
+    <li>You are asked what memory of your own it brings back. Choose the one it reminds you of most, even if it is quite different.</li>
+    <li>You write your memory down and save it. Each one goes into your book, which you can save as a PDF.</li>
+  </ol>
+
+  <h2 class="intro-head">Long answers make the best book</h2>
+  <p class="intro-text">Take your time and write as much as you can remember. Put in:</p>
+  <ul class="details">
+    <li>where you were</li>
+    <li>who was there</li>
+    <li>what was said</li>
+    <li>what you could see, hear and smell</li>
+    <li>how you felt</li>
+  </ul>
+
+  <div class="example" id="intro-example">
+    <h3 class="ex-head">An example</h3>
+    <p class="ex-label">The line</p>
+    <p class="ex-text ex-line">I remember counting out coins onto the kitchen table after school.</p>
+    <p class="ex-label">A short answer</p>
+    <p class="ex-text">Fish on Fridays.</p>
+    <p class="ex-label">The same memory in full</p>
+    <p class="ex-text">Dad brought the fish home wrapped in newspaper on Fridays. The whole kitchen smelled of vinegar, and Mum said, &ldquo;Mind your fingers.&rdquo; We ate at the small table by the back door, the four of us, with the wireless on low. I always got the crispy bits from the bottom of the paper. My brother Alan said that was not fair, and Dad winked at me. I felt like the luckiest girl in Leeds.</p>
+  </div>
+
+  <p class="intro-ease">There is no wrong answer and no hurry. You can change a memory after you save it.</p>
+
+  <div class="actions">
+    <button type="button" class="btn main" id="start-btn"><svg class="icon" id="start-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg><svg class="icon" id="back-icon" aria-hidden="true" viewBox="0 0 24 24" hidden><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg><span id="start-label">Start</span></button>
+    <p class="status" id="where-kept">Your memories are kept on this device. They are not sent anywhere.</p>
+  </div>
+</main>
+
+<main class="shell screen-write" id="write-screen">
+  <p class="count" id="count" aria-live="polite"></p>
+
+  <section class="line" aria-labelledby="prompt">
+    <p class="age" id="age"></p>
+    <h1 class="prompt" id="prompt" tabindex="-1"></h1>
+    <button type="button" class="btn second other" id="other-btn"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg><span>Choose another line</span></button>
+  </section>
+
+  <section class="write" aria-labelledby="ask-label">
+    <label class="ask" id="ask-label" for="answer">What memory does this bring back? Write it down in full.</label>
+    <p class="guide" id="guide">Tell it as you would to a friend on the couch. Put in what only someone who was there would know: what you saw, heard, smelled and felt, and what was said.</p>
+    <textarea id="answer" rows="5" aria-describedby="guide"></textarea>
+    <div class="example" id="example" hidden>
+      <p class="ex-head">An example of a full memory</p>
+      <p class="ex-text">Dad brought the fish home wrapped in newspaper on Fridays. The whole kitchen smelled of vinegar, and Mum said, &ldquo;Mind your fingers.&rdquo;</p>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="btn main" id="save-btn"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg><span>Save memory</span></button>
+      <div class="nudge" id="nudge" role="group" aria-labelledby="nudge-text" tabindex="-1" hidden>
+        <p class="nudge-text" id="nudge-text"></p>
+        <div class="starts" role="group" aria-labelledby="starts-label">
+          <p class="starts-label" id="starts-label">Tap one to carry on, if you like.</p>
+          <div class="starts-row" id="starts-row"></div>
+        </div>
+        <button type="button" class="btn main" id="more-btn"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg><span>Add more</span></button>
+        <button type="button" class="btn second" id="leave-btn"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg><span>Leave it as it is</span></button>
+      </div>
+      <p class="status" id="status" role="status"></p>
+      <p class="sr-only" id="sr-note" role="status"></p>
+      <button type="button" class="btn second see" id="see-btn"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg><span>View memories</span></button>
+      <button type="button" class="btn second how" id="how-btn"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2 1-1.2 1.9"/><path d="M12 17h.01"/></svg><span>How it works</span></button>
+    </div>
+  </section>
+  <div class="keep-notes">
+    <p class="status" id="keep-note" role="status"></p>
+    <p class="status" id="ian-note" hidden></p>
+    <div class="keep-tools">
+      <button type="button" class="btn second" id="copy-btn"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg><span>Save a copy of my memories</span></button>
+      <button type="button" class="btn second" id="open-copy-btn"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20V9"/><path d="M7 14l5-5 5 5"/><path d="M5 4h14"/></svg><span>Open a saved copy</span></button>
+      <input type="file" id="copy-file" accept=".txt,text/plain,.json,application/json" hidden>
+      <p class="status" id="copy-note" role="status"></p>
+      <button type="button" class="btn second" id="privacy-btn"><span>Privacy</span></button>
+    </div>
+  </div>
+</main>
+
+<main class="shell screen-pdf" id="preview-screen" hidden>
+  <div class="top">
+    <button type="button" class="btn second back" id="back-btn"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg><span>Back to writing</span></button>
+  </div>
+  <section class="download">
+    <label class="ask lbl-title" for="book-title">Book title <span class="optional">(optional)</span></label>
+    <input type="text" id="book-title" class="field f-title" placeholder="I Remember">
+    <label class="ask lbl-author" for="author">Your name</label>
+    <input type="text" id="author" class="field f-author" autocomplete="name">
+    <p class="field-error" id="author-error" role="alert" hidden>Add your name first. It goes at the top of the PDF.</p>
+    <button type="button" class="btn main" id="pdf-btn" hidden><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg><span>Download PDF</span></button>
+    <p class="hint" id="pdf-note" role="status"></p>
+  </section>
+  <article class="book" id="book"></article>
+  <div class="foot screen-only">
+    <button type="button" class="btn second bin-btn" id="bin-btn" hidden><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></svg><span id="bin-btn-label">Bin (0)</span></button>
+  </div>
+</main>
+
+<main class="shell screen-bin" id="bin-screen" hidden>
+  <div class="top">
+    <button type="button" class="btn second back" id="bin-back-btn"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg><span>Back to my PDF</span></button>
+  </div>
+  <h1 class="bin-title">Bin</h1>
+  <div class="bin-list" id="bin-list"></div>
+  <p class="sr-only" id="bin-note" role="status"></p>
+</main>
+
+<main class="shell screen-privacy" id="privacy-screen" hidden>
+  <div class="top">
+    <button type="button" class="btn second back" id="privacy-back-btn"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg><span>Back to writing</span></button>
+  </div>
+  <h1 class="bin-title">Privacy</h1>
+  <div class="privacy-text">
+    <p>Your memories stay on this phone or computer. What you write is kept here, in this browser, and is never sent anywhere. We never see it, so we cannot get it back or delete it for you.</p>
+    <p>To learn how to help people write fuller memories, this page counts a few things:</p>
+    <ul>
+      <li>each visit</li>
+      <li>how many words each saved memory has</li>
+      <li>how many memories are saved in one visit</li>
+      <li>when the note about a short memory shows, and which button is pressed next</li>
+      <li>which sentence start is used, and when the example is shown</li>
+      <li>when a PDF is made, and when a copy is saved or opened</li>
+    </ul>
+    <p>It never sends the words you write, your name or your title.</p>
+    <p>These counts go to Umami, a counting service in the United States that works for us. Umami uses no cookies. It uses your device's internet address for a moment to tell visits apart, but does not keep it with the counts. Counts are kept for [HOW LONG - for Ian to fill in].</p>
+    <p>There are two versions of the writing page. Each new visitor is given one by chance, so we can see which helps more. This phone or computer remembers which one you were given. Turning counting off stops this being counted too.</p>
+    <p>If your browser asks websites not to track you (Do Not Track or Global Privacy Control), nothing is counted.</p>
+    <p>What you write is kept in a space in this browser that belongs to I Remember alone, so other itch.io games cannot read it. To keep your memories somewhere else too, save a copy or a PDF.</p>
+    <p>The page itself comes from GitHub Pages, a free web host. Like any web host, it sees your device's internet address when the page loads.</p>
+    <p>Who is responsible for this page: [NAME - for Ian to fill in]. Questions about privacy? Write to [CONTACT - for Ian to fill in]. We count because we have a legitimate interest in making the page better. This page is not meant for children. You can complain to the Information Commissioner's Office at ico.org.uk.</p>
+    <p>itch.io runs the page around this one and has its own privacy policy.</p>
+  </div>
+  <p class="status" id="count-state" role="status"></p>
+  <button type="button" class="btn second" id="count-btn" hidden><span>Turn counting off</span></button>
+</main>
+
+<script src="lib/jspdf.umd.min.js"></script>
+<script src="count.js"></script>
+<script src="prompts.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
