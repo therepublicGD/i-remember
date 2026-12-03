@@ -49,7 +49,11 @@
 </main>
 
 <main class="shell screen-write" id="write-screen">
-  <p class="count" id="count" aria-live="polite"></p>
+  <!-- TOP BAR (Ian, 3 Dec: "put the view mromores button at the top", "make sure view memories is at the top"; view-button-brief.md) -->
+  <div class="topbar">
+    <p class="count" id="count" aria-live="polite"></p>
+    <button type="button" class="btn second see" id="see-btn"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg><span>View memories</span></button>
+  </div>
 
   <section class="line" aria-labelledby="prompt">
     <p class="age" id="age"></p>
@@ -79,7 +83,6 @@
       </div>
       <p class="status" id="status" role="status"></p>
       <p class="sr-only" id="sr-note" role="status"></p>
-      <button type="button" class="btn second see" id="see-btn"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg><span>View memories</span></button>
       <button type="button" class="btn second how" id="how-btn"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2 1-1.2 1.9"/><path d="M12 17h.01"/></svg><span>How it works</span></button>
     </div>
   </section>

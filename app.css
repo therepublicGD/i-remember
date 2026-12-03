@@ -161,3 +161,10 @@ textarea:focus-visible, .field:focus-visible { outline: none; }
 .privacy-head { font: 500 1.25rem/1.3 var(--ui); margin: 1.5rem 0 .5rem; }
 .privacy-text a { color: inherit; }
 .privacy-text { overflow-wrap: anywhere; }
+/* top bar (Ian, 3 Dec: "make sure view memories is at the top"; view-button-brief.md): count left, View memories top right;
+   when both will not fit on one row the button keeps the top row and the count goes under it */
+.topbar { display: flex; flex-wrap: wrap-reverse; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
+.topbar .count { flex: 1 1 auto; min-width: 0; line-height: 1.3; margin: 0; }
+.topbar .see { flex: 0 1 auto; min-width: 0; margin-left: auto; }
+.topbar .count:empty::before { content: "0 memories written"; visibility: hidden; }
+.topbar .count:empty { min-height: 0; }

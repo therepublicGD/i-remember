@@ -256,7 +256,9 @@
   function endAdding() { state.adding = ''; state.addingBase = ''; showExample(); }
   $('answer').addEventListener('beforeinput', function (e) {
     var v = this.value;
-    if (state.adding && v.trim() && this.selectionStart === 0 && this.selectionEnd === v.length && !/^history/.test(e.inputType || '')) endAdding();
+    // all her words selected, spaces at either end aside (Ian, 3 Dec: "yes close the gap before the upload")
+    var lead = v.length - v.replace(/^\s+/, '').length, trail = v.length - v.replace(/\s+$/, '').length;
+    if (state.adding && v.trim() && this.selectionStart <= lead && this.selectionEnd >= v.length - trail && !/^history/.test(e.inputType || '')) endAdding();
   });
   $('answer').addEventListener('input', function () {
     state.draft = this.value;
