@@ -6,22 +6,23 @@
 }
 :root { --ui: "Lexend", "Segoe UI", system-ui, sans-serif; --book: "Source Serif 4", Georgia, serif; --head: "Source Serif 4", Georgia, serif;
   --lift: 0 1px 2px rgba(0,0,0,.14), 0 3px 10px rgba(0,0,0,.08);
-  --tap: 3.5rem; --tap-main: 5rem; --col: 38rem; --g: min(1.25rem, 5vw); }
+  --tap: 3.5rem; --tap-main: 5rem; --col: 38rem; --g: min(1rem, 5vw); }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { font-size: 16px; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); }
 body { font: 400 1.25rem/1.45 var(--ui); -webkit-text-size-adjust: 100%; }
 .shell { max-width: var(--col); margin: 0 auto; padding: 1.75rem var(--g) 2.5rem; display: flex; flex-direction: column; }
+.screen-write.shell { padding-top: 1rem; }
 
 .count { margin: 0; color: var(--soft); font-size: 1.25rem; }
 .count:empty { min-height: 1.45em; }
-.line { margin-top: 1.5rem; display: flex; flex-direction: column; align-items: flex-start; }
+.line { margin-top: 1rem; display: flex; flex-direction: column; align-items: flex-start; }
 .age { margin: 0; color: var(--accent); font: 500 1.25rem/1.3 var(--ui); text-wrap: balance; }
-.prompt { margin: .5rem 0 0; font: 400 1.75rem/1.32 var(--head); letter-spacing: -.005em; }
+.prompt { margin: .5rem 0 0; font: 400 1.75rem/1.3 var(--head); letter-spacing: -.005em; }
 .kicker { font-style: italic; }
-.line .other { margin-top: 1rem; }
-.write { margin-top: 2rem; display: flex; flex-direction: column; }
+.line .other { margin-top: .75rem; }
+.write { margin-top: 1.5rem; display: flex; flex-direction: column; }
 .ask-row { display: flex; align-items: center; gap: .5rem; }
 .ask { font: 500 1.25rem/1.3 var(--ui); text-wrap: balance; }
 .info { flex: none; width: 3.5rem; height: 3.5rem; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; border-radius: 50%; color: var(--ink); }
@@ -87,7 +88,7 @@ textarea:focus-visible, .field:focus-visible { outline: none; }
 .bin-list .empty { margin: 0; color: var(--soft); font: 400 1.5rem/1.5 var(--book); }
 
 @media (min-width: 900px) {
-  .shell { padding-top: 3rem; }
+  .shell, .screen-write.shell { padding-top: 3rem; }
   .prompt { font-size: 2.25rem; }
   .shell.screen-pdf { max-width: 46rem; }
   .book { padding: 3.5rem 4rem; }
@@ -183,4 +184,4 @@ textarea:focus-visible, .field:focus-visible { outline: none; }
 .kept-note { margin-top: 1rem; }
 .kept-note:focus { outline: none; }
 
-.line-label { display: block; margin-bottom: .35rem; font: 400 1.25rem/1.3 var(--ui); letter-spacing: 0; color: var(--soft); }
+.line-label { display: block; margin-bottom: .25rem; font: 400 1.25rem/1.3 var(--ui); letter-spacing: 0; color: var(--soft); }
