@@ -855,7 +855,7 @@
   function showCounting() {
     var st = $('count-state'), b = $('count-btn');
     b.hidden = true;
-    if (!C.configured || !C.configured()) { st.textContent = 'Counting is not switched on yet. Nothing is sent.'; return; }
+    if (!C.configured || !C.configured()) { st.textContent = ''; return; }   // version A: no counting at all; the screen says so
     if (C.dnt) { st.textContent = 'Your browser asks not to be tracked, so nothing is counted.'; return; }
     b.hidden = false;
     st.textContent = C.isOff() ? 'Counting is off for this phone or computer. Nothing is sent.' : 'Counting is on for this phone or computer.';

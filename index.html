@@ -44,7 +44,7 @@
 
   <div class="actions">
     <button type="button" class="btn main" id="start-btn"><svg class="icon" id="start-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg><svg class="icon" id="back-icon" aria-hidden="true" viewBox="0 0 24 24" hidden><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg><span id="start-label">Start</span></button>
-    <p class="status" id="where-kept">Your memories are kept on this device. They are not sent anywhere.</p>
+    <p class="status" id="where-kept">Your memories stay in this browser, on this phone or computer. Your words are never sent anywhere.</p>
   </div>
 </main>
 
@@ -130,31 +130,31 @@
   </div>
   <h1 class="bin-title">Privacy</h1>
   <div class="privacy-text">
-    <p>Your memories stay on this phone or computer. What you write is kept here, in this browser, and is never sent anywhere. We never see it, so we cannot get it back or delete it for you.</p>
-    <p>To learn how to help people write fuller memories, this page counts a few things:</p>
+    <!-- Version A (Ian, 3 Dec: "yes go with version a"): legal counsel's wording, counting off, count.js left out. -->
+    <p>Your memories stay in this browser, on this phone or computer. They are never sent anywhere. I never see them, so I cannot get them back or delete them for you.</p>
+    <h2 class="privacy-head">What this browser keeps for I Remember</h2>
     <ul>
-      <li>each visit</li>
-      <li>how many words each saved memory has</li>
-      <li>how many memories are saved in one visit</li>
-      <li>when the note about a short memory shows, and which button is pressed next</li>
-      <li>which sentence start is used, and when the example is shown</li>
-      <li>when a PDF is made, and when a copy is saved or opened</li>
+      <li>your memories, including any in the bin</li>
+      <li>the name and book title you type for your PDF</li>
+      <li>the memory you are writing now, and which line is showing</li>
     </ul>
-    <p>It never sends the words you write, your name or your title.</p>
-    <p>These counts go to Umami, a counting service in the United States that works for us. Umami uses no cookies. It uses your device's internet address for a moment to tell visits apart, but does not keep it with the counts. Counts are kept for [HOW LONG - for Ian to fill in].</p>
-    <p>There are two versions of the writing page. Each new visitor is given one by chance, so we can see which helps more. This phone or computer remembers which one you were given. Turning counting off stops this being counted too.</p>
-    <p>If your browser asks websites not to track you (Do Not Track or Global Privacy Control), nothing is counted.</p>
-    <p>What you write is kept in a space in this browser that belongs to I Remember alone, so other itch.io games cannot read it. To keep your memories somewhere else too, save a copy or a PDF.</p>
-    <p>The page itself comes from GitHub Pages, a free web host. Like any web host, it sees your device's internet address when the page loads.</p>
-    <p>Who is responsible for this page: [NAME - for Ian to fill in]. Questions about privacy? Write to [CONTACT - for Ian to fill in]. We count because we have a legitimate interest in making the page better. This page is not meant for children. You can complain to the Information Commissioner's Office at ico.org.uk.</p>
-    <p>itch.io runs the page around this one and has its own privacy policy.</p>
+    <p>It keeps these only so I Remember can show your memories back to you. I Remember uses no cookies.</p>
+    <p>Other itch.io games cannot read your memories, because I Remember comes from its own web address. If you clear this browser's data, your memories are gone. Some browsers, such as Safari on iPhone and iPad, may clear them by themselves. To keep your memories safe, save a copy or a PDF now and then.</p>
+    <p>Your PDF and your saved copy are made on this phone or computer and go to your downloads. They are not sent anywhere.</p>
+    <p>Nothing is counted. I Remember sends nothing about you or your visit to me or to anyone else.</p>
+    <h2 class="privacy-head">Who else sees your visit</h2>
+    <p>The page comes from GitHub Pages, a web host run by GitHub in the United States. When the page loads, GitHub records your device's internet address and keeps it for security. GitHub decides how long. <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">GitHub's privacy statement</a></p>
+    <p>On itch.io, the page around I Remember is run by itch.io. itch.io sees your internet address and uses cookies and Google Analytics, as its own privacy policy says. <a href="https://itch.io/docs/legal/privacy-policy" target="_blank" rel="noopener">itch.io's privacy policy</a></p>
+    <p>I do not receive your internet address from GitHub or itch.io.</p>
+    <h2 class="privacy-head">Who is responsible</h2>
+    <p>Ian Lockerbie made I Remember. Questions about privacy? Write to therepublicgraphicdesign@gmail.com. You can also complain to the Information Commissioner's Office at ico.org.uk.</p>
+    <p>Last changed: 3 December 2026</p>
   </div>
   <p class="status" id="count-state" role="status"></p>
   <button type="button" class="btn second" id="count-btn" hidden><span>Turn counting off</span></button>
 </main>
 
 <script src="lib/jspdf.umd.min.js"></script>
-<script src="count.js"></script>
 <script src="prompts.js"></script>
 <script src="app.js"></script>
 </body>

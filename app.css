@@ -158,3 +158,6 @@ textarea:focus-visible, .field:focus-visible { outline: none; }
 .how { align-self: flex-start; }
 @media (max-width: 22.5rem) { .intro-title { font-size: 2.25rem; } .screen-intro .example { padding-left: .9rem; padding-right: .9rem; } }
 @media (min-width: 900px) { .intro-title { font-size: 3rem; } }
+.privacy-head { font: 500 1.25rem/1.3 var(--ui); margin: 1.5rem 0 .5rem; }
+.privacy-text a { color: inherit; }
+.privacy-text { overflow-wrap: anywhere; }
