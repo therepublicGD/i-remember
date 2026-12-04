@@ -1222,8 +1222,11 @@
     pdfLibLoading = new Promise(function (ok, fail) {
       var s = document.createElement('script');
       s.src = 'lib/jspdf.umd.min.js';   // ITCH: the copy in the zip (was the cdnjs address)
-      s.onload = function () { ok(); };
-      s.onerror = function () { s.remove(); pdfLibLoading = null; fail(new Error('pdf maker not loaded')); };
+      // "loaded" is not enough: a wifi sign-in page can answer in its place, so check the maker is really there
+      s.onload = s.onerror = function () {
+        if (window.jspdf && window.jspdf.jsPDF) return ok();
+        s.remove(); pdfLibLoading = null; fail(new Error('pdf maker not loaded'));
+      };
       document.head.appendChild(s);
     });
     return pdfLibLoading;
