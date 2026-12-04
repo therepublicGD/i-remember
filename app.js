@@ -1213,30 +1213,49 @@
   }
   window.__makeMemoryPdf = makePdf;   // for the test page only
 
-  function loadJsPdfAgain() {
-    var s = document.createElement('script');
-    s.src = 'lib/jspdf.umd.min.js';   // ITCH: the copy in the zip (was the cdnjs address)
-    document.head.appendChild(s);
+  // The PDF maker (364 KB) is fetched only when Download PDF is first pressed, so it no longer slows the first screen.
+  // One fetch at a time; if it fails, the next press tries again.
+  var pdfLibLoading = null;
+  function loadJsPdf() {
+    if (window.jspdf && window.jspdf.jsPDF) return Promise.resolve();
+    if (pdfLibLoading) return pdfLibLoading;
+    pdfLibLoading = new Promise(function (ok, fail) {
+      var s = document.createElement('script');
+      s.src = 'lib/jspdf.umd.min.js';   // ITCH: the copy in the zip (was the cdnjs address)
+      s.onload = function () { ok(); };
+      s.onerror = function () { s.remove(); pdfLibLoading = null; fail(new Error('pdf maker not loaded')); };
+      document.head.appendChild(s);
+    });
+    return pdfLibLoading;
   }
 
+  var pdfBusy = false;
   $('pdf-btn').addEventListener('click', function () {
-    var pn = $('pdf-note');
+    var pn = $('pdf-note'), btn = $('pdf-btn');
+    if (pdfBusy) return;   // a second press while the PDF maker is still arriving makes no second PDF
     pn.textContent = '';
     if (!downloads) return;
     if (!state.author.trim()) { $('author-error').hidden = false; $('author').focus(); return; }
-    var blob = null;
-    try { blob = makePdf(); } catch (e) { blob = null; }
-    if (!blob) {
-      loadJsPdfAgain();
-      pn.textContent = 'The PDF is not ready yet. Please try again in a moment.';   // stand-in for the UX writer
-      return;
-    }
-    C.track('pdf-made', { memories: state.memories.length });   // ITCH
-    // called from the click itself; the person may say no to the download, which is fine
-    Promise.resolve().then(function () { return downloads.save({ filename: fileName(), data: blob }); }).then(function (url) {
-      if (typeof url === 'string') showOpenLink(pn, url);   // ITCH: in case the itch.io frame stops the download
-    }).catch(function () {
-      pn.textContent = 'The PDF was not saved. Press Download PDF to try again.';   // stand-in for the UX writer
+    pdfBusy = true;
+    btn.setAttribute('aria-busy', 'true');
+    function done() { pdfBusy = false; btn.removeAttribute('aria-busy'); }
+    loadJsPdf().then(function () {
+      var blob = null;
+      try { blob = makePdf(); } catch (e) { blob = null; }
+      return blob;
+    }, function () { return null; }).then(function (blob) {
+      done();
+      if (!blob) {
+        pn.textContent = 'The PDF is not ready yet. Please try again in a moment.';   // stand-in for the UX writer
+        return;
+      }
+      C.track('pdf-made', { memories: state.memories.length });   // ITCH
+      // the person may say no to the download, which is fine
+      return Promise.resolve().then(function () { return downloads.save({ filename: fileName(), data: blob }); }).then(function (url) {
+        if (typeof url === 'string') showOpenLink(pn, url);   // ITCH: in case the itch.io frame stops the download
+      }).catch(function () {
+        pn.textContent = 'The PDF was not saved. Press Download PDF to try again.';   // stand-in for the UX writer
+      });
     });
   });
 
