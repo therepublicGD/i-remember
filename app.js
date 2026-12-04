@@ -536,12 +536,16 @@
   else window.addEventListener('load', connect);
 
   // ---------- the writing screen (as the local app) ----------
+  // CARE RULE (UX writer, 4 Dec): after a care line (care-lines.js), the next line is never another care line
+  var care = {};
+  (window.CARE_LINES || []).forEach(function (t) { care[t] = true; });
   function pickPrompt(notThis, s) {
     s = s || state;
     var used = {};
     s.memories.forEach(function (m) { used[m.prompt] = true; });
-    var left = all.filter(function (p) { return !used[p.text] && p.text !== notThis; });
-    if (!left.length) left = all.filter(function (p) { return p.text !== notThis; });
+    var fits = function (p) { return p.text !== notThis && !(care[notThis] && care[p.text]); };
+    var left = all.filter(function (p) { return !used[p.text] && fits(p); });
+    if (!left.length) left = all.filter(fits);
     if (!left.length) left = all;
     return left[Math.floor(Math.random() * left.length)] || null;
   }
