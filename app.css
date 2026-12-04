@@ -67,6 +67,7 @@ textarea:focus, .field:focus { outline: none; border-color: var(--accent); box-s
 
 button { font-family: var(--ui); -webkit-tap-highlight-color: transparent; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: .55rem; border: 0; cursor: pointer; font: 500 1.25rem/1.2 var(--ui); box-shadow: var(--lift); text-align: left; }
+.btn[aria-busy="true"] { cursor: progress; }
 .btn.main { min-height: var(--tap-main); padding: .5rem 2rem; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 1.5rem; }
 .btn.main:hover { background: var(--accent-hover); }
 .btn.second { min-height: var(--tap); padding: .5rem 1.4rem .5rem 1.15rem; border-radius: 999px; background: var(--second); color: var(--ink); }
