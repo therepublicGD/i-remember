@@ -1,5 +1,5 @@
 // Care lines (UX writer, 4 Dec): nurses, carers, hospitals, falls, walking sticks, hearing aids and the like, from the
-// three oldest stages. Each is in prompts.js too; app.js never shows one straight after another.
+// three oldest stages. Each is in prompts-more.js too; app.js never shows one straight after another.
 window.CARE_LINES = [
   "I remember the first day with hearing aids and the rustle of a newspaper sounding like a forest fire.",
   "I remember hearing birdsong in the garden again after the hearing aids, and standing still on the path.",
