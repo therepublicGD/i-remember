@@ -1213,13 +1213,13 @@
   }
   window.__makeMemoryPdf = makePdf;   // for the test page only
 
-  // The PDF maker (364 KB) is fetched only when Download PDF is first pressed, so it no longer slows the first screen.
-  // One fetch at a time; if it fails, the next press tries again.
+  // The PDF maker (364 KB) is not part of the page's opening, so it no longer slows the first screen. It is fetched
+  // quietly a moment after the page has opened, so the PDF still works if the signal goes later (a train, a tunnel),
+  // and on a press if that failed. One fetch at a time; after a failure the next press tries again.
   var pdfLibLoading = null;
   function loadJsPdf() {
     if (window.jspdf && window.jspdf.jsPDF) return Promise.resolve();
-    if (pdfLibLoading) return pdfLibLoading;
-    pdfLibLoading = new Promise(function (ok, fail) {
+    return pdfLibLoading = pdfLibLoading || new Promise(function (ok, fail) {
       var s = document.createElement('script');
       s.src = 'lib/jspdf.umd.min.js';   // ITCH: the copy in the zip (was the cdnjs address)
       // "loaded" is not enough: a wifi sign-in page can answer in its place, so check the maker is really there
@@ -1229,36 +1229,23 @@
       };
       document.head.appendChild(s);
     });
-    return pdfLibLoading;
   }
-  // Fetched quietly a moment after the page has finished opening, so the PDF still works if the signal goes later
-  // (a train, a tunnel). If that fails, the press fetches it instead.
   function fetchPdfMakerQuietly() { setTimeout(function () { loadJsPdf().catch(function () {}); }, 1000); }
   if (document.readyState === 'complete') fetchPdfMakerQuietly();
   else window.addEventListener('load', fetchPdfMakerQuietly);
 
-  var pdfBusy = false;
   $('pdf-btn').addEventListener('click', function () {
-    var pn = $('pdf-note'), btn = $('pdf-btn');
-    if (pdfBusy) return;   // a second press while the PDF maker is still arriving makes no second PDF
+    var pn = $('pdf-note'), btn = this;
+    if (btn.getAttribute('aria-busy')) return;   // a second press while the PDF maker is still arriving makes no second PDF
     pn.textContent = '';
     if (!downloads) return;
     if (!state.author.trim()) { $('author-error').hidden = false; $('author').focus(); return; }
-    pdfBusy = true;
     btn.setAttribute('aria-busy', 'true');
-    function done() { pdfBusy = false; btn.removeAttribute('aria-busy'); }
-    loadJsPdf().then(function () {
-      var blob = null;
-      try { blob = makePdf(); } catch (e) { blob = null; }
-      return blob;
-    }, function () { return null; }).then(function (blob) {
-      done();
-      if (!blob) {
-        pn.textContent = 'The PDF is not ready yet. Please try again in a moment.';   // stand-in for the UX writer
-        return;
-      }
+    loadJsPdf().then(makePdf).catch(function () { return null; }).then(function (blob) {
+      btn.removeAttribute('aria-busy');
+      if (!blob) { pn.textContent = 'The PDF is not ready yet. Please try again in a moment.'; return; }   // stand-in for the UX writer
       C.track('pdf-made', { memories: state.memories.length });   // ITCH
-      // the person may say no to the download, which is fine
+      // the person may say no to the download, which is fine; it may follow the press by the time the maker took to arrive
       return Promise.resolve().then(function () { return downloads.save({ filename: fileName(), data: blob }); }).then(function (url) {
         if (typeof url === 'string') showOpenLink(pn, url);   // ITCH: in case the itch.io frame stops the download
       }).catch(function () {
