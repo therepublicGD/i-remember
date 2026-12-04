@@ -543,12 +543,33 @@
     s = s || state;
     var used = {};
     s.memories.forEach(function (m) { used[m.prompt] = true; });
-    var fits = function (p) { return p.text !== notThis && !(care[notThis] && care[p.text]); };
+    var afterCare = care[notThis];
+    var fits = function (p) { return p.text !== notThis && !(afterCare && care[p.text]); };
     var left = all.filter(function (p) { return !used[p.text] && fits(p); });
     if (!left.length) left = all.filter(fits);
     if (!left.length) left = all;
     return left[Math.floor(Math.random() * left.length)] || null;
   }
+
+  // The newer lines (prompts-more.js, 2,949 of them) arrive quietly once the page has opened, so the first line waits only
+  // for the 900 in prompts.js. They join the same list, so pickPrompt offers them from the next press on. Nothing saved
+  // needs them: a memory keeps its line's own words, and the line on screen is saved whole. If the fetch fails, the 900
+  // stay. A line the list already has (an older, cached prompts.js held all 3,849) is not added twice.
+  function addMoreLines() {
+    var s = document.createElement('script');
+    s.src = 'prompts-more.js';
+    s.onload = function () {
+      var have = {};
+      all.forEach(function (p) { have[p.text] = true; });
+      (window.MORE_PROMPTS || []).forEach(function (p) { if (!have[p.text]) all.push(p); });
+    };
+    document.head.appendChild(s);
+  }
+  function whenOpened(fn) {
+    if (document.readyState === 'complete') fn();
+    else window.addEventListener('load', fn);
+  }
+  whenOpened(addMoreLines);
 
   function show() {
     var p = state.current;
@@ -1234,9 +1255,7 @@
       document.head.appendChild(s);
     });
   }
-  function fetchPdfMakerQuietly() { setTimeout(function () { loadJsPdf().catch(function () {}); }, 1000); }
-  if (document.readyState === 'complete') fetchPdfMakerQuietly();
-  else window.addEventListener('load', fetchPdfMakerQuietly);
+  whenOpened(function () { setTimeout(function () { loadJsPdf().catch(function () {}); }, 1000); });
 
   $('pdf-btn').addEventListener('click', function () {
     var pn = $('pdf-note'), btn = this;
