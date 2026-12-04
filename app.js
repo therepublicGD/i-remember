@@ -1231,6 +1231,11 @@
     });
     return pdfLibLoading;
   }
+  // Fetched quietly a moment after the page has finished opening, so the PDF still works if the signal goes later
+  // (a train, a tunnel). If that fails, the press fetches it instead.
+  function fetchPdfMakerQuietly() { setTimeout(function () { loadJsPdf().catch(function () {}); }, 1000); }
+  if (document.readyState === 'complete') fetchPdfMakerQuietly();
+  else window.addEventListener('load', fetchPdfMakerQuietly);
 
   var pdfBusy = false;
   $('pdf-btn').addEventListener('click', function () {
